@@ -34,7 +34,7 @@ describe('TableWrapper', () => {
     (button.nativeElement as HTMLButtonElement).click();
 
     expect(clearRequested).toHaveBeenCalledOnce();
-  })
+  });
 
   it('hides the error immediately when retry clears it and restores the sort hint', () => {
     fixture.componentRef.setInput('refreshError', 'Unable to load catalog items.');

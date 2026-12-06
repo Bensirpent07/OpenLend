@@ -50,8 +50,12 @@ export class CatalogPage {
   }
 
   public clearFilters(table: Table): void {
+    const hasAppliedFilters = (this.catalogStore.query().filter?.length ?? 0) > 0;
     table.clearFilterValues();
-    table.onPageChange({ first: 0, rows: table.rows() });
+
+    if (hasAppliedFilters) {
+      table.onPageChange({ first: 0, rows: table.rows() });
+    }
   }
 
   private toODataQueryState(event: TableLazyLoadEvent): ODataQueryState {

@@ -54,4 +54,28 @@ public sealed class CatalogItemsController(CatalogItemService service) : Control
 
         return Created($"/api/catalog/items/{response.Id}", response);
     }
+
+    [HttpPut("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> UpdateAsync(
+        Guid id,
+        UpdateCatalogItemRequest request,
+        CancellationToken ct)
+    {
+        var result = await service.UpdateAsync(
+            id,
+            request.Name,
+            request.Description,
+            request.IsActive,
+            ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.ToActionResult(this);
+        }
+
+        return NoContent();
+    }
 }

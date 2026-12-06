@@ -122,4 +122,53 @@ public sealed class CatalogItemsControllerTests(
             ct);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Put_WithValidRequest_UpdatesItem()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var result = CatalogItem.Create(
+            "Cordless Drill",
+            "18V drill");
+        Assert.True(result.IsSuccess);
+        var item = result.Value;
+        await using (var dbContext = Fixture.CreateDbContext())
+        {
+            dbContext.CatalogItems.Add(item);
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        // Act
+        UpdateCatalogItemRequest updateRequest = new()
+        {
+            Name = "Updated Drill",
+            Description = "Updated Description",
+            IsActive = false
+        };
+        var response = await Fixture.Client.PutAsJsonAsync(
+            $"/api/catalog/items/{item.Id}",
+            updateRequest,
+            ct);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await using var verificationContext = Fixture.CreateDbContext();
+        var updatedItem = await verificationContext.CatalogItems.FindAsync([item.Id], ct);
+        Assert.NotNull(updatedItem);
+        Assert.Equal("Updated Drill", updatedItem.Name);
+        Assert.Equal("Updated Description", updatedItem.Description);
+        Assert.False(updatedItem.IsActive);
+    }
+
+    [Fact]
+    public async Task Put_WithoutIsActive_ReturnsBadRequest()
+    {
+        var response = await Fixture.Client.PutAsJsonAsync(
+            $"/api/catalog/items/{Guid.NewGuid()}",
+            new { name = "Updated Drill", description = "Updated Description" },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

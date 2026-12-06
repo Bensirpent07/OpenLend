@@ -75,4 +75,43 @@ public sealed class CatalogItem
 
         return Result<CatalogItem>.Success(item);
     }
+
+    public Result Update(
+        string name,
+        string? description,
+        bool isActive)
+    {
+        var errors = new List<ValidationError>();
+        var trimmedName = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            errors.Add(
+                new ValidationError(
+                    nameof(Name),
+                    "Catalog item name is required."));
+        }
+        else if (trimmedName.Length > MaxNameLength)
+        {
+            errors.Add(
+                new ValidationError(
+                    nameof(Name),
+                    $"Catalog item name cannot exceed {MaxNameLength} characters."));
+        }
+        var trimmedDescription = description?.Trim();
+        if (trimmedDescription?.Length > MaxDescriptionLength)
+        {
+            errors.Add(
+                new ValidationError(
+                    nameof(Description),
+                    $"Catalog item description cannot exceed {MaxDescriptionLength} characters."));
+        }
+        if (errors.Count > 0)
+        {
+            return Result.Invalid(errors);
+        }
+        this.Name = trimmedName;
+        this.Description = trimmedDescription;
+        this.IsActive = isActive;
+        return Result.Success();
+    }
 }

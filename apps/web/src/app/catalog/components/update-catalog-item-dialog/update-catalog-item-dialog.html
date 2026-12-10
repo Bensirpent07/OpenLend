@@ -1,0 +1,75 @@
+<p-dialog
+  header="Edit Equipment"
+  [closable]="!isProcessing()"
+  [closeOnEscape]="false"
+  (keydown.escape)="!isProcessing() && closeAndResetForm()"
+  (onHide)="closeAndResetForm(); closed.emit()"
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '32rem', maxWidth: '95vw' }"
+>
+  <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
+    @let invalidName = form.controls.name.touched && form.controls.name.invalid;
+    <div class="flex flex-col gap-2">
+      <label for="edit-item-name" class="font-medium">Name *</label>
+      <input
+        pInputText
+        id="edit-item-name"
+        formControlName="name"
+        maxlength="200"
+        required
+        autocomplete="off"
+        [readOnly]="isProcessing()"
+        [attr.aria-invalid]="invalidName ? 'true' : null"
+        [attr.aria-describedby]="invalidName ? 'edit-item-name-error' : null"
+      />
+      @if (invalidName) {
+        <p-message id="edit-item-name-error" severity="error" size="small" variant="simple">
+          Enter a valid name (maximum 200 characters).
+        </p-message>
+      }
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="edit-item-description" class="font-medium">Description</label>
+      <textarea
+        pTextarea
+        id="edit-item-description"
+        formControlName="description"
+        rows="4"
+        maxlength="2000"
+        [readOnly]="isProcessing()"
+      ></textarea>
+    </div>
+
+    <div class="flex items-center justify-between rounded-lg border border-surface-200 p-3 dark:border-surface-700">
+      <div class="flex flex-col">
+        <label for="edit-item-active" class="font-medium">Active</label>
+        <span class="text-sm text-surface-500">Make this item available in the catalog</span>
+      </div>
+      <p-toggleswitch
+        inputId="edit-item-active"
+        formControlName="isActive"
+        [disabled]="isProcessing()"
+      />
+    </div>
+
+    @if (errorMessage()) {
+      <p-message severity="error" role="alert">{{ errorMessage() }}</p-message>
+    }
+
+    <div class="mt-4 flex justify-end gap-2">
+      <button pButton type="button" severity="secondary" [outlined]="true"
+        [disabled]="isProcessing()" (click)="closeAndResetForm()">
+        <span pButtonLabel>Cancel</span>
+      </button>
+      <button pButton type="submit" [disabled]="form.invalid || isProcessing()"
+        [attr.aria-busy]="isProcessing()">
+        @if (isProcessing()) {
+          <svg lucideLoaderCircle [size]="16" class="motion-safe:animate-spin" aria-hidden="true"></svg>
+        }
+        <span pButtonLabel>{{ isProcessing() ? 'Saving…' : 'Save changes' }}</span>
+      </button>
+    </div>
+  </form>
+</p-dialog>

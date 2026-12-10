@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LucideLoaderCircle } from '@lucide/angular';
+import { LucideLoaderCircle, LucidePencil } from '@lucide/angular';
 import { ButtonDirective } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -31,6 +31,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
     TextareaModule,
     MessageModule,
     LucideLoaderCircle,
+    LucidePencil,
     ToggleSwitchModule,
   ],
   selector: 'app-update-catalog-item-dialog',

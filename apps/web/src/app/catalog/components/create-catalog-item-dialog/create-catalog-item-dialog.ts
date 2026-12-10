@@ -3,11 +3,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonDirective } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
 import { CreateCatalogItemRequest } from '../../dto/create-catalog-item-request';
 import { CatalogService } from '../../services/catalog-service';
 import { finalize } from 'rxjs';
-import { LucideLoaderCircle } from '@lucide/angular';
+import { LucideLoaderCircle, LucidePlus } from '@lucide/angular';
 
 @Component({
   imports: [
@@ -15,8 +16,10 @@ import { LucideLoaderCircle } from '@lucide/angular';
     DialogModule,
     ButtonDirective,
     InputTextModule,
+    MessageModule,
     TextareaModule,
     LucideLoaderCircle,
+    LucidePlus,
   ],
   selector: 'app-create-catalog-item-dialog',
   styleUrl: './create-catalog-item-dialog.scss',

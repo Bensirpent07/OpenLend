@@ -6,50 +6,66 @@
   (onHide)="closeAndResetForm(); closed.emit()"
   [(visible)]="visible"
   [modal]="true"
-  [style]="{ width: '32rem', maxWidth: '95vw' }"
+  [style]="{ width: 'min(26rem, calc(100vw - 2rem))' }"
+  [pt]="{
+    header: { class: 'px-5! pt-4! pb-3!' },
+    content: { class: 'px-5! pb-5!' },
+  }"
 >
-  <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
-    <div class="flex flex-col gap-2">
-      <label for="item-name" class="font-medium"> Name * </label>
+  <ng-template #header let-titleId="ariaLabelledBy">
+    <div class="flex min-w-0 items-center gap-2">
+      <svg lucidePlus [size]="16" class="shrink-0 text-muted-color" aria-hidden="true"></svg>
+      <span [attr.id]="titleId" class="text-lg font-semibold text-color">Add Equipment</span>
+    </div>
+  </ng-template>
 
+  <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
+    @let invalidName = form.controls.name.touched && form.controls.name.invalid;
+    <div class="flex flex-col gap-1.5">
+      <label for="item-name" class="text-sm font-semibold text-color">Name *</label>
       <input
         pInputText
         id="item-name"
         formControlName="name"
         class="w-full"
         maxlength="200"
+        required
         autocomplete="off"
+        [invalid]="invalidName"
+        [attr.aria-invalid]="invalidName ? 'true' : null"
+        [attr.aria-describedby]="invalidName ? 'item-name-error' : null"
       />
 
-      @if (form.controls.name.touched && form.controls.name.invalid) {
-        <small class="text-red-500"> Enter a valid name (maximum 200 characters). </small>
+      @if (invalidName) {
+        <p-message id="item-name-error" severity="error" size="small" variant="simple">
+          {{ form.controls.name.hasError('maxlength') ? 'Use 200 characters or fewer.' : 'Enter an equipment name.' }}
+        </p-message>
       }
     </div>
 
-    <div class="flex flex-col gap-2">
-      <label for="item-description" class="font-medium"> Description </label>
+    <div class="flex flex-col gap-1.5">
+      <label for="item-description" class="text-sm font-semibold text-color">Description</label>
 
       <textarea
         pTextarea
         id="item-description"
         formControlName="description"
-        class="w-full"
-        rows="4"
+        class="w-full resize-y"
+        rows="2"
         maxlength="2000"
       ></textarea>
     </div>
 
     @if (errorMessage()) {
-      <small class="text-red-500" role="alert">
-        {{ errorMessage() }}
-      </small>
+      <p-message severity="error" role="alert">{{ errorMessage() }}</p-message>
     }
 
-    <div class="flex justify-end gap-2 mt-4">
+    <div class="flex flex-wrap justify-end gap-2 pt-1">
       <button
         pButton
         severity="secondary"
-        [outlined]="true"
+        [text]="true"
+        size="small"
         type="button"
         [disabled]="processing()"
         (click)="closeAndResetForm()"
@@ -60,15 +76,16 @@
       <button
         pButton
         type="submit"
+        size="small"
         [disabled]="form.invalid || processing()"
         [attr.aria-busy]="processing()"
       >
         @if (processing()) {
-          <svg lucideLoaderCircle [size]="16" class="animate-spin" aria-hidden="true"></svg>
+          <svg lucideLoaderCircle [size]="16" class="motion-safe:animate-spin" aria-hidden="true"></svg>
         }
 
         <span pButtonLabel>
-          {{ processing() ? 'Creating...' : 'Create' }}
+          {{ processing() ? 'Creating…' : 'Create' }}
         </span>
       </button>
     </div>

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Table } from 'primeng/table';
@@ -9,14 +9,22 @@ import { CatalogStore } from '../../store/catalog-store';
 import { CatalogItem } from '../../models/catalog-item';
 import { ODataQueryState } from '../../../shared/odata/odata-query';
 import { CreateCatalogItemDialog } from '../../components/create-catalog-item-dialog/create-catalog-item-dialog';
+import { UpdateCatalogItemDialog } from '../../components/update-catalog-item-dialog/update-catalog-item-dialog';
+import { Mocked } from 'vitest';
+import { MessageService, ToastMessageOptions } from 'primeng/api';
 
 function createCatalogStoreStub() {
+  const query = signal<ODataQueryState>({ first: 0, rows: 20 });
+
   return {
     items: signal<CatalogItem[]>([]),
     totalRecords: signal(0),
     loading: signal(false),
     errorMessage: signal<string | null>(null),
-    loadCatalog: vi.fn<(query: ODataQueryState) => void>(),
+    query,
+    loadCatalog: vi.fn((nextQuery: ODataQueryState) => {
+      query.set(nextQuery);
+    }),
     refreshCatalog: vi.fn<() => void>(),
   };
 }
@@ -26,15 +34,23 @@ describe('CatalogPage', () => {
   let catalogStoreStub: ReturnType<typeof createCatalogStoreStub>;
   let table: Table;
   let dialog: CreateCatalogItemDialog;
+  let messageServiceStub: Mocked<Pick<MessageService, 'add'>>;
 
   beforeEach(async () => {
     catalogStoreStub = createCatalogStoreStub();
+    messageServiceStub = {
+      add: vi.fn<MessageService['add']>(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [CatalogPage],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        {
+          provide: MessageService,
+          useValue: messageServiceStub,
+        },
       ],
     })
       .overrideComponent(CatalogPage, {
@@ -52,9 +68,7 @@ describe('CatalogPage', () => {
     fixture = TestBed.createComponent(CatalogPage);
     await fixture.whenStable();
 
-    table = fixture.debugElement
-      .query(By.directive(Table))
-      .injector.get(Table);
+    table = fixture.debugElement.query(By.directive(Table)).injector.get(Table);
 
     dialog = fixture.debugElement
       .query(By.directive(CreateCatalogItemDialog))
@@ -79,15 +93,13 @@ describe('CatalogPage', () => {
       first: 20,
       rows: 20,
       filter: [],
-      sortFields: [{ field: 'name', order: 1 }]
-    }
+      sortFields: [{ field: 'name', order: 1 }],
+    };
 
     table.onLazyLoad.emit({
       first: 20,
       rows: 20,
-      multiSortMeta: [
-        { field: 'name', order: 1 }
-      ]
+      multiSortMeta: [{ field: 'name', order: 1 }],
     });
 
     expect(catalogStoreStub.loadCatalog).toHaveBeenCalledOnce();
@@ -117,9 +129,7 @@ describe('CatalogPage', () => {
   it('opens the creation dialog when Add Equipment is clicked', async () => {
     expect(dialog.visible()).toBe(false);
 
-    fixture.debugElement
-      .query(By.css('button'))
-      .triggerEventHandler('click');
+    fixture.debugElement.query(By.css('button')).triggerEventHandler('click');
 
     await fixture.whenStable();
 
@@ -127,9 +137,7 @@ describe('CatalogPage', () => {
   });
 
   it('synchronizes dialog dismissal with the page visibility state', async () => {
-    fixture.debugElement
-      .query(By.css('button'))
-      .triggerEventHandler('click');
+    fixture.debugElement.query(By.css('button')).triggerEventHandler('click');
 
     await fixture.whenStable();
 
@@ -140,10 +148,169 @@ describe('CatalogPage', () => {
     expect(fixture.componentInstance.createDialogVisible()).toBe(false);
   });
 
-  it('requests a catalog refresh when the dialog emits created', () => {
-    dialog.created.emit();
+  it('returns focus to Add Equipment when the creation dialog is dismissed with Escape', async () => {
+    const addButton = fixture.debugElement.query(By.css('app-page-header button'))
+      .nativeElement as HTMLButtonElement;
+    addButton.focus();
+    addButton.click();
+    await fixture.whenStable();
+
+    const nameInput = fixture.debugElement.query(By.css('#item-name'))
+      .nativeElement as HTMLInputElement;
+    nameInput.focus();
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(dialog.visible()).toBe(false);
+    expect(document.activeElement).toBe(addButton);
+    expect(catalogStoreStub.refreshCatalog).not.toHaveBeenCalled();
+  });
+
+  it('refreshes and returns focus to Add Equipment after creation succeeds', async () => {
+    const addButton = fixture.debugElement.query(By.css('app-page-header button'))
+      .nativeElement as HTMLButtonElement;
+    addButton.focus();
+    addButton.click();
+    await fixture.whenStable();
+
+    const nameInput = fixture.debugElement.query(By.css('#item-name'))
+      .nativeElement as HTMLInputElement;
+    nameInput.focus();
+    dialog.form.controls.name.setValue('Drill');
+    fixture.debugElement
+      .query(By.css('app-create-catalog-item-dialog form'))
+      .triggerEventHandler('ngSubmit');
+
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const request = httpTesting.expectOne({ method: 'POST', url: '/api/catalog/items' });
+    request.flush({
+      id: 'drill',
+      name: 'Drill',
+      description: null,
+      isActive: true,
+      createdAtUtc: '2026-11-25T00:00:00Z',
+    });
 
     expect(catalogStoreStub.refreshCatalog).toHaveBeenCalledOnce();
+    httpTesting.verify();
+    await fixture.whenStable();
+
+    expect(dialog.visible()).toBe(false);
+    expect(document.activeElement).toBe(addButton);
+  });
+
+  it('returns focus to the row actions button after choosing Edit and canceling', async () => {
+    catalogStoreStub.items.set([
+      {
+        id: 'drill',
+        name: 'Drill',
+        description: null,
+        isActive: true,
+        createdAtUtc: '2026-11-25T00:00:00Z',
+      },
+    ]);
+    await fixture.whenStable();
+
+    const actionsButton = fixture.debugElement.query(
+      By.css('button[aria-label="Actions for Drill"]'),
+    ).nativeElement as HTMLButtonElement;
+    actionsButton.focus();
+    actionsButton.click();
+    await fixture.whenStable();
+
+    const menu = document.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="Actions for Drill"]',
+    );
+    expect(menu).toBeInstanceOf(HTMLElement);
+    expect(actionsButton.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.debugElement.query(By.directive(UpdateCatalogItemDialog))).toBeNull();
+    menu?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }),
+    );
+    menu?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
+    );
+    await fixture.whenStable();
+
+    const cancelButton = fixture.debugElement.query(
+      By.css('app-update-catalog-item-dialog form button[type="button"]'),
+    ).nativeElement as HTMLButtonElement;
+    cancelButton.focus();
+    cancelButton.click();
+    await fixture.whenStable();
+
+    expect(fixture.debugElement.query(By.directive(UpdateCatalogItemDialog))).toBeNull();
+    expect(document.activeElement).toBe(actionsButton);
+    expect(actionsButton.getAttribute('aria-expanded')).toBe('false');
+    expect(catalogStoreStub.refreshCatalog).not.toHaveBeenCalled();
+  });
+
+  it('refreshes, restores focus, and requests a success toast after saving an edit', async () => {
+    const drill: CatalogItem = {
+      id: 'drill',
+      name: 'Drill',
+      description: null,
+      isActive: true,
+      createdAtUtc: '2026-11-25T00:00:00Z',
+    };
+    const saw = { ...drill, id: 'saw', name: 'Saw', isActive: false };
+    catalogStoreStub.items.set([drill, saw]);
+    catalogStoreStub.refreshCatalog.mockImplementationOnce(() => {
+      catalogStoreStub.items.set([drill]);
+    });
+    await fixture.whenStable();
+
+    const actionsButton = fixture.debugElement.query(By.css('button[aria-label="Actions for Saw"]'))
+      .nativeElement as HTMLButtonElement;
+    actionsButton.click();
+    await fixture.whenStable();
+    const editAction = document.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="Actions for Saw"] [role="menuitem"] a',
+    );
+    expect(editAction?.textContent.trim()).toBe('Edit');
+    editAction?.click();
+    await fixture.whenStable();
+
+    const editDialog = fixture.debugElement
+      .query(By.directive(UpdateCatalogItemDialog))
+      .injector.get(UpdateCatalogItemDialog);
+    expect(editDialog.visible()).toBe(true);
+    expect(editDialog.catalogItem()).toEqual(saw);
+
+    const nameInput = fixture.debugElement.query(By.css('#edit-item-name'))
+      .nativeElement as HTMLInputElement;
+    nameInput.focus();
+    editDialog.form.controls.name.setValue('Updated Saw');
+    fixture.debugElement
+      .query(By.css('app-update-catalog-item-dialog form'))
+      .triggerEventHandler('ngSubmit');
+
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const request = httpTesting.expectOne({ method: 'PUT', url: '/api/catalog/items/saw' });
+    expect(request.request.body).toEqual({
+      name: 'Updated Saw',
+      description: null,
+      isActive: false,
+    });
+    expect(catalogStoreStub.refreshCatalog).not.toHaveBeenCalled();
+    expect(messageServiceStub.add).not.toHaveBeenCalled();
+
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(catalogStoreStub.refreshCatalog).toHaveBeenCalledOnce();
+    httpTesting.verify();
+
+    await fixture.whenStable();
+    expect(fixture.debugElement.query(By.directive(UpdateCatalogItemDialog))).toBeNull();
+    expect(fixture.debugElement.query(By.css('button[aria-label="Actions for Saw"]'))).toBeNull();
+    const addButton = fixture.debugElement.query(By.css('app-page-header button'))
+      .nativeElement as HTMLButtonElement;
+    expect(document.activeElement).toBe(addButton);
+    const expectedToast: ToastMessageOptions = {
+      detail: 'Successfully updated catalog item',
+      severity: 'success',
+      summary: 'Catalog item updated',
+    };
+    expect(messageServiceStub.add).toHaveBeenCalledExactlyOnceWith(expectedToast);
   });
 
   it('requests catalog data with name filtering when table is filtered', () => {
@@ -151,28 +318,32 @@ describe('CatalogPage', () => {
     const expectedState: ODataQueryState = {
       first: 20,
       rows: 20,
-      filter: [{
-        field: 'name',
-        matchMode: 'contains',
-        value: 'Drill'
-      }],
-      sortFields: []
-    }
+      filter: [
+        {
+          field: 'name',
+          matchMode: 'contains',
+          value: 'Drill',
+        },
+      ],
+      sortFields: [],
+    };
 
     table.onLazyLoad.emit({
       first: 20,
       rows: 20,
       filters: {
-        name: [{
-          matchMode: 'contains',
-          value: 'Drill',
-          operator: 'and'
-        }]
-      }
-    })
+        name: [
+          {
+            matchMode: 'contains',
+            value: 'Drill',
+            operator: 'and',
+          },
+        ],
+      },
+    });
 
     expect(catalogStoreStub.loadCatalog).toHaveBeenCalledOnce();
-    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedState)
+    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedState);
   });
 
   it('requests catalog data with description filtering', () => {
@@ -180,28 +351,32 @@ describe('CatalogPage', () => {
     const expectedFilter: ODataQueryState = {
       first: 20,
       rows: 20,
-      filter: [{
-        field: 'description',
-        matchMode: 'contains',
-        'value': '12V Cordless Drill'
-      }],
-      sortFields: []
-    }
+      filter: [
+        {
+          field: 'description',
+          matchMode: 'contains',
+          value: '12V Cordless Drill',
+        },
+      ],
+      sortFields: [],
+    };
 
     table.onLazyLoad.emit({
       first: 20,
       rows: 20,
       filters: {
-        description: [{
-          matchMode: 'contains',
-          value: '12V Cordless Drill',
-          operator: 'and'
-        }]
-      }
-    })
+        description: [
+          {
+            matchMode: 'contains',
+            value: '12V Cordless Drill',
+            operator: 'and',
+          },
+        ],
+      },
+    });
 
     expect(catalogStoreStub.loadCatalog).toHaveBeenCalledOnce();
-    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedFilter)
+    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedFilter);
   });
 
   it('should request catalog data with status filtering', () => {
@@ -209,28 +384,32 @@ describe('CatalogPage', () => {
     const expectedFilter: ODataQueryState = {
       first: 20,
       rows: 20,
-      filter: [{
-        field: 'isActive',
-        matchMode: 'equals',
-        value: true
-      }],
-      sortFields: []
-    }
+      filter: [
+        {
+          field: 'isActive',
+          matchMode: 'equals',
+          value: true,
+        },
+      ],
+      sortFields: [],
+    };
 
     table.onLazyLoad.emit({
       first: 20,
       rows: 20,
       filters: {
-        isActive: [{
-          matchMode: 'equals',
-          value: true,
-          operator: 'and'
-        }]
-      }
-    })
+        isActive: [
+          {
+            matchMode: 'equals',
+            value: true,
+            operator: 'and',
+          },
+        ],
+      },
+    });
 
     expect(catalogStoreStub.loadCatalog).toHaveBeenCalledOnce();
-    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedFilter)
+    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedFilter);
   });
 
   it('should send multiple filters in a data request', () => {
@@ -242,43 +421,47 @@ describe('CatalogPage', () => {
         {
           field: 'name',
           matchMode: 'contains',
-          value: 'Drill'
+          value: 'Drill',
         },
         {
           field: 'description',
           matchMode: 'contains',
-          value: '12V Cordless Drill'
-        }
+          value: '12V Cordless Drill',
+        },
       ],
-      sortFields: []
-    }
+      sortFields: [],
+    };
 
     table.onLazyLoad.emit({
       first: 20,
       rows: 20,
       filters: {
-        name: [{
-          matchMode: 'contains',
-          value: 'Drill',
-          operator: 'and'
-        }],
-        description: [{
-          matchMode: 'contains',
-          value: '12V Cordless Drill',
-          operator: 'and'
-        }]
-      }
-    })
+        name: [
+          {
+            matchMode: 'contains',
+            value: 'Drill',
+            operator: 'and',
+          },
+        ],
+        description: [
+          {
+            matchMode: 'contains',
+            value: '12V Cordless Drill',
+            operator: 'and',
+          },
+        ],
+      },
+    });
 
     expect(catalogStoreStub.loadCatalog).toHaveBeenCalledOnce();
-    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedFilter)
-  })
+    expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedFilter);
+  });
 
   it('clears filters and requests the first page without filters while preserving sorting', () => {
     table.filters['name'] = [{ matchMode: 'contains', value: 'Drill', operator: 'and' }];
     table.filters['description'] = [{ matchMode: 'contains', value: 'Cordless', operator: 'and' }];
     table.filters['isActive'] = [{ matchMode: 'equals', value: false, operator: 'and' }];
-    table.multiSortMeta = [{ field: 'name', order: -1 }]
+    table.multiSortMeta = [{ field: 'name', order: -1 }];
     table.onPageChange({ first: 20, rows: 20 });
     catalogStoreStub.loadCatalog.mockClear();
 
@@ -286,8 +469,8 @@ describe('CatalogPage', () => {
       first: 0,
       rows: 20,
       sortFields: [{ field: 'name', order: -1 }],
-      filter: []
-    }
+      filter: [],
+    };
 
     const button = fixture.debugElement.query(By.css('button[aria-label="Clear filters"]'));
     (button.nativeElement as HTMLButtonElement).click();
@@ -304,22 +487,22 @@ describe('CatalogPage', () => {
       filter: [],
       sortFields: [
         { field: 'name', order: 1 },
-        { field: 'description', order: -1 }
-      ]
-    }
+        { field: 'description', order: -1 },
+      ],
+    };
 
     table.onLazyLoad.emit({
       first: 20,
       rows: 20,
       multiSortMeta: [
         { field: 'name', order: 1 },
-        { field: 'description', order: -1 }
-      ]
-    })
+        { field: 'description', order: -1 },
+      ],
+    });
 
     expect(catalogStoreStub.loadCatalog).toHaveBeenCalledOnce();
     expect(catalogStoreStub.loadCatalog).toHaveBeenCalledWith(expectedState);
-  })
+  });
 
   it('keeps the table hidden through first load, failure, and retry', async () => {
     const page = fixture.nativeElement as HTMLElement;
@@ -366,13 +549,15 @@ describe('CatalogPage', () => {
   });
 
   it('shows a failed refresh in the toolbar and keeps the existing catalog rows', async () => {
-    catalogStoreStub.items.set([{
-      id: 'drill',
-      name: 'Cordless Drill',
-      description: null,
-      isActive: true,
-      createdAtUtc: '2026-11-25T00:00:00Z',
-    }]);
+    catalogStoreStub.items.set([
+      {
+        id: 'drill',
+        name: 'Cordless Drill',
+        description: null,
+        isActive: true,
+        createdAtUtc: '2026-11-25T00:00:00Z',
+      },
+    ]);
     catalogStoreStub.errorMessage.set('Unable to load catalog items.');
 
     await fixture.whenStable();
@@ -393,5 +578,41 @@ describe('CatalogPage', () => {
     expect(retryButton?.textContent.trim()).toBe('Retry');
     retryButton?.click();
     expect(catalogStoreStub.refreshCatalog).toHaveBeenCalledOnce();
+  });
+
+  it('does not reload the catalog when there are no filters', () => {
+    catalogStoreStub.loadCatalog.mockClear();
+    table.filters = {};
+
+    const button = fixture.debugElement.query(By.css('button[aria-label="Clear filters"]'));
+    (button.nativeElement as HTMLButtonElement).click();
+
+    expect(catalogStoreStub.loadCatalog).not.toHaveBeenCalled();
+  });
+
+  it('clears draft filter text without reloading the catalog', () => {
+    expect(catalogStoreStub.loadCatalog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ first: 0, filter: [] }),
+    );
+    catalogStoreStub.loadCatalog.mockClear();
+
+    const draftFilter = { value: 'Drill', matchMode: 'contains', operator: 'and' };
+    table.filters['name'] = [draftFilter];
+
+    const button = fixture.debugElement.query(By.css('button[aria-label="Clear filters"]'));
+    (button.nativeElement as HTMLButtonElement).click();
+
+    expect(draftFilter.value).toBeNull();
+    expect(catalogStoreStub.loadCatalog).not.toHaveBeenCalled();
+  });
+
+  it('should display a success toast on succesful creation', () => {
+    dialog.created.emit();
+    const expectedRequest: ToastMessageOptions = {
+      detail: 'Successfully created catalog item',
+      severity: 'success',
+      summary: 'Catalog item created',
+    };
+    expect(messageServiceStub.add).toHaveBeenCalledExactlyOnceWith(expectedRequest);
   });
 });

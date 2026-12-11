@@ -4,6 +4,7 @@
   description="Manage and view items in the catalog."
 >
   <button
+    #addEquipmentButton
     pButton
     (click)="createDialogVisible.set(true)">
     <svg lucidePlus [size]="16"></svg>
@@ -61,6 +62,7 @@
   >
     <ng-template #header>
       <tr>
+        <th scope="col" class="w-0 p-0"><span class="sr-only">Actions</span></th>
         <th pSortableColumn="name">
           <div class="flex items-center">
             <span class="me-3">Name</span>
@@ -114,6 +116,20 @@
 
     <ng-template #body let-item>
       <tr>
+        <td class="py-0! ps-1! pe-0!">
+          @let actionsLabel = 'Actions for ' + item.name;
+          <button #actionsButton pButton type="button" size="small" severity="secondary"
+            class="size-7! p-0! align-middle" [text]="true" [rounded]="true"
+            [attr.aria-label]="actionsLabel" aria-haspopup="menu"
+            [attr.aria-expanded]="rowMenu.visible()"
+            [attr.aria-controls]="rowMenu.visible() ? 'catalog-actions-' + item.id : null"
+            (click)="rowMenu.toggle($event)">
+            <svg lucideEllipsisVertical [size]="16" class="shrink-0" aria-hidden="true"></svg>
+          </button>
+          <p-menu #rowMenu [id]="'catalog-actions-' + item.id" [ariaLabel]="actionsLabel"
+            [popup]="true" appendTo="body"
+            [model]="[{ label: 'Edit', command: () => editItem(item, actionsButton) }]" />
+        </td>
         <td>{{ item.name }}</td>
         <td>{{ item.description ?? '—' }}</td>
         <td>{{ item.isActive ? 'Active' : 'Inactive' }}</td>
@@ -123,7 +139,7 @@
     <ng-template #emptymessage>
       @if (!loading() && !errorMessage()) {
         <tr>
-          <td colspan="3">
+        <td colspan="4">
             <p class="px-4 py-6 text-center text-sm text-muted-color">No catalog items found.</p>
           </td>
         </tr>
@@ -134,5 +150,15 @@
 
 <app-create-catalog-item-dialog
   [(visible)]="createDialogVisible"
-  (created)="refreshCatalog()"
+  (created)="handleSuccessfulCreation()"
+  (closed)="addEquipmentButton.focus()"
 />
+
+@if (itemBeingEdited(); as item) {
+  <app-update-catalog-item-dialog
+    [catalogItem]="item"
+    [visible]="true"
+    (updated)="handleSuccessfulEdit()"
+    (closed)="closeEditDialog(addEquipmentButton)"
+  />
+}

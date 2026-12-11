@@ -15,4 +15,9 @@ public sealed class CatalogItemRepository(CatalogDbContext dbContext) : ICatalog
     {
         return await dbContext.CatalogItems.FindAsync([id], ct);
     }
+
+    public async Task SaveChangesAsync(CancellationToken ct = default)
+    {
+        await dbContext.SaveChangesAsync(ct);
+    }
 }

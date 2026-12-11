@@ -1,45 +1,164 @@
 
-<div class="flex justify-end mb-4">
+<app-page-header
+  pageTitle="Catalog"
+  description="Manage and view items in the catalog."
+>
   <button
+    #addEquipmentButton
     pButton
     (click)="createDialogVisible.set(true)">
+    <svg lucidePlus [size]="16"></svg>
     Add Equipment
   </button>
+</app-page-header>
+
+@let hasRows = items().length > 0;
+@let loadFailure = hasRows ? null : errorMessage();
+@let loadingWithoutRows = !hasRows && loading();
+@let showLoadPanel = loadingWithoutRows || !!loadFailure;
+<div [hidden]="!showLoadPanel" class="flex min-h-52 flex-col items-center justify-center gap-4 rounded-xl border border-surface bg-(--p-content-background) px-6 py-8 text-center">
+  @if (loadingWithoutRows) {
+    <div role="status" class="flex flex-col items-center gap-3">
+      <span class="grid size-10 place-items-center rounded-full bg-emphasis text-muted-color">
+        <svg lucideLoaderCircle class="size-5 motion-safe:animate-spin" aria-hidden="true"></svg>
+      </span>
+      <p class="font-semibold text-color">Loading catalog items…</p>
+    </div>
+  }
+  <div [hidden]="loadingWithoutRows || !loadFailure" class="flex flex-col items-center gap-4">
+    <p-message severity="error" variant="simple" [attr.role]="loadFailure && !loadingWithoutRows ? 'alert' : null">
+      <span class="flex flex-col items-center gap-3">
+        <span class="grid size-10 place-items-center rounded-full bg-(--p-message-error-background)">
+          <svg lucideCircleAlert class="size-5 text-(--p-message-error-simple-color)" aria-hidden="true"></svg>
+        </span>
+        <span class="font-semibold text-color">{{ loadFailure }}</span>
+      </span>
+    </p-message>
+    <button pButton type="button" size="small" severity="secondary" (click)="refreshCatalog()">
+      Retry
+    </button>
+  </div>
 </div>
 
-<p-table
-  [value]="items()"
-  [lazy]="true"
-  [paginator]="true"
-  [rows]="20"
-  [totalRecords]="totalRecords()"
-  [loading]="loading()"
-  (onLazyLoad)="loadCatalog($event)"
+<app-table-wrapper
+  [hidden]="showLoadPanel"
+  [refreshError]="hasRows ? errorMessage() : null"
+  (refreshRequested)="refreshCatalog()"
+  (clearRequested)="clearFilters(catalogTable)"
 >
-  <ng-template #header>
-    <tr>
-      <th>Name</th>
-      <th>Description</th>
-      <th>Status</th>
-    </tr>
-  </ng-template>
+  <p-table
+    #catalogTable
+    [value]="items()"
+    [lazy]="true"
+    [lazyLoadOnInit]="false"
+    [paginator]="true"
+    [alwaysShowPaginator]="false"
+    [rows]="20"
+    [totalRecords]="totalRecords()"
+    [loading]="hasRows && loading()"
+    (onLazyLoad)="loadCatalog($event)"
+    sortMode="multiple"
+    [multiSortMeta]="[{ field: 'name', order: 1 }]"
+  >
+    <ng-template #header>
+      <tr>
+        <th scope="col" class="w-0 p-0"><span class="sr-only">Actions</span></th>
+        <th pSortableColumn="name">
+          <div class="flex items-center">
+            <span class="me-3">Name</span>
+            <p-column-filter
+              type="text"
+              field="name"
+              display="menu"
+              matchMode="contains"
+              [maxConstraints]="1"
+              [showMatchModes]="false"
+              [showOperator]="false"
+              (keydown.space)="$event.stopPropagation()"
+            />
+            <p-sort-icon field="name" class="ms-auto" />
+          </div>
+        </th>
+        <th pSortableColumn="description">
+          <div class="flex items-center">
+            <span class="me-3">Description</span>
+            <p-column-filter
+              type="text"
+              field="description"
+              display="menu"
+              matchMode="contains"
+              [maxConstraints]="1"
+              [showMatchModes]="false"
+              [showOperator]="false"
+              (keydown.space)="$event.stopPropagation()"
+            />
+            <p-sort-icon field="description" class="ms-auto" />
+          </div>
+        </th>
+        <th pSortableColumn="isActive">
+          <div class="flex items-center">
+            <span class="me-3">Status</span>
+            <p-column-filter
+              type="boolean"
+              field="isActive"
+              display="menu"
+              matchMode="equals"
+              [maxConstraints]="1"
+              [showMatchModes]="false"
+              [showOperator]="false"
+              (keydown.space)="$event.stopPropagation()"
+            />
+            <p-sort-icon field="isActive" class="ms-auto" />
+          </div>
+        </th>
+      </tr>
+    </ng-template>
 
-  <ng-template #body let-item>
-    <tr>
-      <td>{{ item.name }}</td>
-      <td>{{ item.description ?? '—' }}</td>
-      <td>{{ item.isActive ? 'Active' : 'Inactive' }}</td>
-    </tr>
-  </ng-template>
+    <ng-template #body let-item>
+      <tr>
+        <td class="py-0! ps-1! pe-0!">
+          @let actionsLabel = 'Actions for ' + item.name;
+          <button #actionsButton pButton type="button" size="small" severity="secondary"
+            class="size-7! p-0! align-middle" [text]="true" [rounded]="true"
+            [attr.aria-label]="actionsLabel" aria-haspopup="menu"
+            [attr.aria-expanded]="rowMenu.visible()"
+            [attr.aria-controls]="rowMenu.visible() ? 'catalog-actions-' + item.id : null"
+            (click)="rowMenu.toggle($event)">
+            <svg lucideEllipsisVertical [size]="16" class="shrink-0" aria-hidden="true"></svg>
+          </button>
+          <p-menu #rowMenu [id]="'catalog-actions-' + item.id" [ariaLabel]="actionsLabel"
+            [popup]="true" appendTo="body"
+            [model]="[{ label: 'Edit', command: () => editItem(item, actionsButton) }]" />
+        </td>
+        <td>{{ item.name }}</td>
+        <td>{{ item.description ?? '—' }}</td>
+        <td>{{ item.isActive ? 'Active' : 'Inactive' }}</td>
+      </tr>
+    </ng-template>
 
-  <ng-template #emptymessage>
-    <tr>
-      <td colspan="3">No catalog items found.</td>
-    </tr>
-  </ng-template>
-</p-table>
+    <ng-template #emptymessage>
+      @if (!loading() && !errorMessage()) {
+        <tr>
+        <td colspan="4">
+            <p class="px-4 py-6 text-center text-sm text-muted-color">No catalog items found.</p>
+          </td>
+        </tr>
+      }
+    </ng-template>
+  </p-table>
+</app-table-wrapper>
 
 <app-create-catalog-item-dialog
   [(visible)]="createDialogVisible"
-  (created)="refreshCatalog()"
+  (created)="handleSuccessfulCreation()"
+  (closed)="addEquipmentButton.focus()"
 />
+
+@if (itemBeingEdited(); as item) {
+  <app-update-catalog-item-dialog
+    [catalogItem]="item"
+    [visible]="true"
+    (updated)="handleSuccessfulEdit()"
+    (closed)="closeEditDialog(addEquipmentButton)"
+  />
+}

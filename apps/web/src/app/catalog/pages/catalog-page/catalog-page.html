@@ -158,7 +158,7 @@
   <app-update-catalog-item-dialog
     [catalogItem]="item"
     [visible]="true"
-    (updated)="refreshAfterEdit()"
+    (updated)="handleSuccessfulEdit()"
     (closed)="closeEditDialog(addEquipmentButton)"
   />
 }

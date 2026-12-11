@@ -245,7 +245,7 @@ describe('CatalogPage', () => {
     expect(catalogStoreStub.refreshCatalog).not.toHaveBeenCalled();
   });
 
-  it('refreshes after saving the chosen item and restores focus if its row disappears', async () => {
+  it('refreshes, restores focus, and requests a success toast after saving an edit', async () => {
     const drill: CatalogItem = {
       id: 'drill',
       name: 'Drill',
@@ -293,6 +293,7 @@ describe('CatalogPage', () => {
       isActive: false,
     });
     expect(catalogStoreStub.refreshCatalog).not.toHaveBeenCalled();
+    expect(messageServiceStub.add).not.toHaveBeenCalled();
 
     request.flush(null, { status: 204, statusText: 'No Content' });
     expect(catalogStoreStub.refreshCatalog).toHaveBeenCalledOnce();
@@ -304,6 +305,12 @@ describe('CatalogPage', () => {
     const addButton = fixture.debugElement.query(By.css('app-page-header button'))
       .nativeElement as HTMLButtonElement;
     expect(document.activeElement).toBe(addButton);
+    const expectedToast: ToastMessageOptions = {
+      detail: 'Successfully updated catalog item',
+      severity: 'success',
+      summary: 'Catalog item updated',
+    };
+    expect(messageServiceStub.add).toHaveBeenCalledExactlyOnceWith(expectedToast);
   });
 
   it('requests catalog data with name filtering when table is filtered', () => {

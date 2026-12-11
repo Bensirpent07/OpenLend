@@ -61,7 +61,12 @@ export class CatalogPage {
     this.itemBeingEdited.set(item);
   }
 
-  protected refreshAfterEdit(): void {
+  protected handleSuccessfulEdit(): void {
+    this.messageService.add({
+      detail: 'Successfully updated catalog item',
+      severity: 'success',
+      summary: 'Catalog item updated',
+    });
     this.editTrigger = null;
     this.refreshCatalog();
   }

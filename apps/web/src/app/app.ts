@@ -1,22 +1,58 @@
-import { afterNextRender, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideLayoutList, LucideMenu } from '@lucide/angular';
 import {
-  Sidebar, SidebarAside, SidebarContent, SidebarGroup, SidebarGroupContent,
-  SidebarGroupLabel, SidebarLayout, SidebarMain, SidebarMenu,
-  SidebarMenuButton, SidebarMenuItem, SidebarPanel, SidebarSpacer,
+  Sidebar,
+  SidebarAside,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarLayout,
+  SidebarMain,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarPanel,
+  SidebarSpacer,
 } from 'primeng/sidebar';
 import { Drawer } from 'primeng/drawer';
 import { ButtonDirective } from 'primeng/button';
+import { ToastModule } from 'primeng/toast';
 
 @Component({
   imports: [
-    Sidebar, SidebarAside, SidebarContent, SidebarGroup, SidebarGroupContent,
-    SidebarGroupLabel, SidebarLayout, SidebarMain, SidebarMenu,
-    SidebarMenuButton, SidebarMenuItem, SidebarPanel, SidebarSpacer,
-    Drawer, ButtonDirective, NgTemplateOutlet, RouterOutlet, RouterLink,
-    RouterLinkActive, LucideLayoutList, LucideMenu,
+    Sidebar,
+    SidebarAside,
+    SidebarContent,
+    SidebarGroup,
+    SidebarGroupContent,
+    SidebarGroupLabel,
+    SidebarLayout,
+    SidebarMain,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarPanel,
+    SidebarSpacer,
+    Drawer,
+    ButtonDirective,
+    NgTemplateOutlet,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    LucideLayoutList,
+    LucideMenu,
+    ToastModule,
   ],
   selector: 'app-root',
   styleUrl: './app.scss',

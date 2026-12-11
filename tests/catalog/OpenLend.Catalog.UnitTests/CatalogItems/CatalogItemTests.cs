@@ -47,4 +47,18 @@ public sealed class CatalogItemTests
 
         Assert.Equal(nameof(CatalogItem.Name), error.Identifier);
     }
+
+    [Fact]
+    public void Update_WithValidInput_UpdatesProperties()
+    {
+        var item = CatalogItem.Create("Initial Name").Value;
+        var result = item.Update(
+            "Updated Name",
+            "Updated Description",
+            isActive: false);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Updated Name", item.Name);
+        Assert.Equal("Updated Description", item.Description);
+        Assert.False(item.IsActive);
+    }
 }

@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Drawer } from 'primeng/drawer';
 import { App } from './app';
+import { MessageService } from 'primeng/api';
 
 @Component({ template: '<h1>{{ title }}</h1>' })
 class TestPage {
@@ -19,18 +20,26 @@ describe('App navigation', () => {
   beforeEach(async () => {
     mobile = true;
     viewport = new EventTarget();
-    vi.stubGlobal('matchMedia', vi.fn(() => ({
-      get matches() { return mobile; },
-      addEventListener: viewport.addEventListener.bind(viewport),
-      removeEventListener: viewport.removeEventListener.bind(viewport),
-    })));
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        get matches() {
+          return mobile;
+        },
+        addEventListener: viewport.addEventListener.bind(viewport),
+        removeEventListener: viewport.removeEventListener.bind(viewport),
+      })),
+    );
 
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([
-        { path: 'catalog', component: TestPage },
-        { path: 'other', component: TestPage },
-      ])],
+      providers: [
+        provideRouter([
+          { path: 'catalog', component: TestPage },
+          { path: 'other', component: TestPage },
+        ]),
+        MessageService,
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(App);
@@ -63,7 +72,9 @@ describe('App navigation', () => {
 
     expect(TestBed.inject(Router).url).toBe('/catalog');
     expect(drawer.visible()).toBe(false);
-    expect(document.activeElement).toBe(element.querySelector('button[aria-controls="mobile-navigation"]'));
+    expect(document.activeElement).toBe(
+      element.querySelector('button[aria-controls="mobile-navigation"]'),
+    );
   });
 
   it('keeps the toggle state synchronized when the drawer is dismissed', async () => {
@@ -71,7 +82,9 @@ describe('App navigation', () => {
     drawer.visible.set(false);
     await fixture.whenStable();
 
-    const button = element.querySelector<HTMLButtonElement>('button[aria-controls="mobile-navigation"]');
+    const button = element.querySelector<HTMLButtonElement>(
+      'button[aria-controls="mobile-navigation"]',
+    );
     if (!button) throw new Error('Mobile navigation toggle was not rendered');
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });

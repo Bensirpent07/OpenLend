@@ -27,11 +27,29 @@ public sealed class CatalogItemService(ICatalogItemRepository repository)
     {
         var item = await repository.GetByIdAsync(id, ct);
 
+        return item is null ? Result<CatalogItem>.NotFound() : Result<CatalogItem>.Success(item);
+    }
+
+    public async Task<Result> UpdateAsync(
+        Guid id,
+        string name,
+        string? description,
+        bool isActive,
+        CancellationToken ct = default)
+    {
+        var item = await repository.GetByIdAsync(id, ct);
         if (item is null)
         {
-            return Result<CatalogItem>.NotFound();
+            return Result.NotFound();
         }
 
-        return Result<CatalogItem>.Success(item);
+        var result = item.Update(name, description, isActive);
+        if (!result.IsSuccess)
+        {
+            return result;
+        }
+
+        await repository.SaveChangesAsync(ct);
+        return result;
     }
 }

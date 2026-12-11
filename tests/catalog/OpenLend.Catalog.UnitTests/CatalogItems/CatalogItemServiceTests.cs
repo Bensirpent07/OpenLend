@@ -38,6 +38,73 @@ public sealed class CatalogItemServiceTests
     }
 
     [Fact]
+    public async Task UpdateAsync_WithValidInput_UpdatesAndSavesCatalogItem()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var repository = new Mock<ICatalogItemRepository>();
+        var service = new CatalogItemService(repository.Object);
+
+        var item = CatalogItem.Create("Initial Name").Value;
+        repository.Setup(x => x.GetByIdAsync(item.Id, ct)).ReturnsAsync(item);
+
+        var result = await service.UpdateAsync(
+            item.Id,
+            "Updated Name",
+            "Updated Description",
+            isActive: false,
+            ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Updated Name", item.Name);
+        Assert.Equal("Updated Description", item.Description);
+        Assert.False(item.IsActive);
+        repository.Verify(x => x.SaveChangesAsync(ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithOverlongDescription_ReturnsInvalidAndDoesNotSave()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var item = CatalogItem.Create("Initial Name", "Initial Description").Value;
+        var repository = new Mock<ICatalogItemRepository>();
+        repository.Setup(x => x.GetByIdAsync(item.Id, ct)).ReturnsAsync(item);
+        var service = new CatalogItemService(repository.Object);
+
+        var result = await service.UpdateAsync(
+            item.Id,
+            "Updated Name",
+            new string('a', 2001),
+            isActive: false,
+            ct);
+
+        Assert.Equal(ResultStatus.Invalid, result.Status);
+        Assert.Equal(nameof(CatalogItem.Description), Assert.Single(result.ValidationErrors).Identifier);
+        Assert.Equal("Initial Name", item.Name);
+        Assert.Equal("Initial Description", item.Description);
+        Assert.True(item.IsActive);
+        repository.Verify(
+            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenItemDoesNotExist_ReturnsNotFoundAndDoesNotSave()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid();
+        var repository = new Mock<ICatalogItemRepository>();
+        repository.Setup(x => x.GetByIdAsync(id, ct)).ReturnsAsync((CatalogItem?)null);
+        var service = new CatalogItemService(repository.Object);
+
+        var result = await service.UpdateAsync(id, "Updated Name", null, isActive: true, ct);
+
+        Assert.Equal(ResultStatus.NotFound, result.Status);
+        repository.Verify(
+            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task CreateAsync_WithInvalidInput_ReturnsInvalidAndDoesNotAddCatalogItem()
     {
         var repository = new Mock<ICatalogItemRepository>();

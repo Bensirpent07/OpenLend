@@ -14,23 +14,25 @@ describe('CreateCatalogItemDialog', () => {
 
   beforeEach(async () => {
     catalogServiceStub = {
-      createCatalogItem: vi.fn<CatalogService['createCatalogItem']>().mockReturnValue(of({
-        id: '0192f7d6-12ab-7000-8000-000000000001',
-        name: 'Cordless Drill',
-        description: '18V Cordless Drill',
-        isActive: true,
-        createdAtUtc: '2026-10-23T12:00:00Z'
-      }))
-    }
+      createCatalogItem: vi.fn<CatalogService['createCatalogItem']>().mockReturnValue(
+        of({
+          id: '0192f7d6-12ab-7000-8000-000000000001',
+          name: 'Cordless Drill',
+          description: '18V Cordless Drill',
+          isActive: true,
+          createdAtUtc: '2026-10-23T12:00:00Z',
+        }),
+      ),
+    };
 
     await TestBed.configureTestingModule({
       imports: [CreateCatalogItemDialog],
       providers: [
         {
           provide: CatalogService,
-          useValue: catalogServiceStub
-        }
-      ]
+          useValue: catalogServiceStub,
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CreateCatalogItemDialog);
@@ -54,7 +56,7 @@ describe('CreateCatalogItemDialog', () => {
 
     nameControl.setValue('Cordless Drill');
     expect(nameControl.valid).toBe(true);
-  })
+  });
 
   it('enforces catalog item field lengths', () => {
     const nameControl = component.form.controls.name;
@@ -71,7 +73,7 @@ describe('CreateCatalogItemDialog', () => {
 
     descriptionControl.setValue('A');
     expect(descriptionControl.valid).toBe(true);
-  })
+  });
 
   it('should not submit the form unless the form is valid', () => {
     const form = component.form;
@@ -86,7 +88,7 @@ describe('CreateCatalogItemDialog', () => {
     expect(nameControl.valid).toBe(true);
     component.submit();
     expect(catalogServiceStub.createCatalogItem).toHaveBeenCalledOnce();
-  })
+  });
 
   it('submits the form data to the service request', () => {
     const form = component.form;
@@ -95,22 +97,22 @@ describe('CreateCatalogItemDialog', () => {
 
     const request: CreateCatalogItemRequest = {
       name: 'Cordless Drill',
-      description: '18V Cordless Drill'
-    }
+      description: '18V Cordless Drill',
+    };
 
     component.submit();
     expect(catalogServiceStub.createCatalogItem).toHaveBeenCalledWith(request);
-  })
+  });
 
   it('tracks the processing state during submission', () => {
-    const response$ = new Subject<CatalogItem>;
+    const response$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(response$);
     const form = component.form;
     form.controls.name.setValue('Cordless Drill');
     form.controls.description.setValue('18V Cordless Drill');
 
     expect(component.processing()).toBe(false);
-    component.submit()
+    component.submit();
     expect(component.processing()).toBe(true);
 
     response$.next({
@@ -118,15 +120,15 @@ describe('CreateCatalogItemDialog', () => {
       name: 'Cordless Drill',
       description: '18V Cordless Drill',
       isActive: true,
-      createdAtUtc: '2026-10-23T12:00:00Z'
-    })
+      createdAtUtc: '2026-10-23T12:00:00Z',
+    });
     expect(component.processing()).toBe(true);
     response$.complete();
     expect(component.processing()).toBe(false);
-  })
+  });
 
   it('resets processing state in case of an error', () => {
-    const response$ = new Subject<CatalogItem>;
+    const response$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(response$);
 
     const form = component.form;
@@ -140,10 +142,10 @@ describe('CreateCatalogItemDialog', () => {
     response$.error(new Error('Test error.'));
     expect(component.processing()).toBe(false);
     expect(component.errorMessage()).toEqual('Unable to process request.');
-  })
+  });
 
   it('clears the error after a subsequent retry', () => {
-    const initialResponse$ = new Subject<CatalogItem>;
+    const initialResponse$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(initialResponse$);
 
     const form = component.form;
@@ -155,15 +157,15 @@ describe('CreateCatalogItemDialog', () => {
     initialResponse$.error(new Error('Test error.'));
     expect(component.errorMessage()).toEqual('Unable to process request.');
 
-    const newResponse$ = new Subject<CatalogItem>;
+    const newResponse$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(newResponse$);
     component.submit();
     expect(component.errorMessage()).toEqual('');
     newResponse$.complete();
-  })
+  });
 
   it('prevents duplicate submissions', () => {
-    const response$ = new Subject<CatalogItem>;
+    const response$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(response$);
 
     const form = component.form;
@@ -175,10 +177,10 @@ describe('CreateCatalogItemDialog', () => {
     response$.complete();
 
     expect(catalogServiceStub.createCatalogItem).toHaveBeenCalledOnce();
-  })
+  });
 
   it('outputs a created event on succesful creation', () => {
-    const response$ = new Subject<CatalogItem>;
+    const response$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(response$);
 
     const createdHandler = vi.fn();
@@ -202,7 +204,7 @@ describe('CreateCatalogItemDialog', () => {
 
     expect(createdHandler).toHaveBeenCalledOnce();
     response$.complete();
-  })
+  });
   it('closes dialog on succesful creation', () => {
     const response$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(response$);
@@ -223,7 +225,7 @@ describe('CreateCatalogItemDialog', () => {
 
     expect(component.visible()).toBe(false);
     response$.complete();
-  })
+  });
 
   it('closes and resets form on cancel', () => {
     const form = component.form;
@@ -232,12 +234,12 @@ describe('CreateCatalogItemDialog', () => {
 
     expect(component.visible()).toBe(true);
 
-    component.closeAndResetForm()
+    component.closeAndResetForm();
 
     expect(component.visible()).toBe(false);
     expect(form.controls.name.value).toEqual('');
     expect(form.controls.description.value).toEqual('');
-  })
+  });
 
   it('resets form on succesful creation', () => {
     const form = component.form;
@@ -248,7 +250,7 @@ describe('CreateCatalogItemDialog', () => {
 
     expect(form.controls.name.value).toEqual('');
     expect(form.controls.description.value).toEqual('');
-  })
+  });
 
   it('clears previous errors when closing the dialog', () => {
     component.errorMessage.set('Unable to process request.');
@@ -259,7 +261,8 @@ describe('CreateCatalogItemDialog', () => {
   });
 
   function pressEscapeInDialog(): void {
-    const nameInput = fixture.debugElement.query(By.css('#item-name')).nativeElement as HTMLInputElement;
+    const nameInput = fixture.debugElement.query(By.css('#item-name'))
+      .nativeElement as HTMLInputElement;
     nameInput.focus();
     nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   }
@@ -271,13 +274,13 @@ describe('CreateCatalogItemDialog', () => {
     await fixture.whenStable();
 
     expect(component.visible()).toBe(false);
-  })
+  });
 
   it('prevents closing the dialog with escape while processing', async () => {
-    const request$ = new Subject<CatalogItem>;
+    const request$ = new Subject<CatalogItem>();
     catalogServiceStub.createCatalogItem.mockReturnValueOnce(request$);
     const form = component.form;
-    form.controls.name.setValue("Cordless Drill");
+    form.controls.name.setValue('Cordless Drill');
 
     expect(component.processing()).toBe(false);
     component.submit();
@@ -293,5 +296,5 @@ describe('CreateCatalogItemDialog', () => {
     expect(component.visible()).toBe(true);
 
     request$.complete();
-  })
+  });
 });

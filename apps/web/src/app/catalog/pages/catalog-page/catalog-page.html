@@ -150,7 +150,7 @@
 
 <app-create-catalog-item-dialog
   [(visible)]="createDialogVisible"
-  (created)="refreshCatalog()"
+  (created)="handleSuccessfulCreation()"
   (closed)="addEquipmentButton.focus()"
 />
 
@@ -158,7 +158,7 @@
   <app-update-catalog-item-dialog
     [catalogItem]="item"
     [visible]="true"
-    (updated)="refreshAfterEdit()"
+    (updated)="handleSuccessfulEdit()"
     (closed)="closeEditDialog(addEquipmentButton)"
   />
 }

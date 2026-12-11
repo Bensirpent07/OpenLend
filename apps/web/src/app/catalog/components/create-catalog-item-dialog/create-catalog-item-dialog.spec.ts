@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { CreateCatalogItemDialog } from './create-catalog-item-dialog';
 import { Mocked } from 'vitest';
 import { CatalogService } from '../../services/catalog-service';
@@ -257,10 +258,16 @@ describe('CreateCatalogItemDialog', () => {
     expect(component.errorMessage()).toBe('');
   });
 
+  function pressEscapeInDialog(): void {
+    const nameInput = fixture.debugElement.query(By.css('#item-name')).nativeElement as HTMLInputElement;
+    nameInput.focus();
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }
+
   it('closes the dialog when escape is pressed', async () => {
     expect(component.visible()).toBe(true);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressEscapeInDialog();
     await fixture.whenStable();
 
     expect(component.visible()).toBe(false);
@@ -279,7 +286,7 @@ describe('CreateCatalogItemDialog', () => {
     expect(component.processing()).toBe(true);
     expect(component.visible()).toBe(true);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressEscapeInDialog();
     await fixture.whenStable();
 
     expect(component.processing()).toBe(true);

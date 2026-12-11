@@ -7,21 +7,27 @@ import {
 } from '../../../shared/odata/odata-query';
 import { Table, TableModule } from 'primeng/table';
 import { CreateCatalogItemDialog } from '../../components/create-catalog-item-dialog/create-catalog-item-dialog';
+import { UpdateCatalogItemDialog } from '../../components/update-catalog-item-dialog/update-catalog-item-dialog';
+import { CatalogItem } from '../../models/catalog-item';
 import { ButtonDirective } from 'primeng/button';
 import { CatalogStore } from '../../store/catalog-store';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { TableWrapper } from '../../../shared/components/table-wrapper/table-wrapper';
-import { LucideCircleAlert, LucideLoaderCircle, LucidePlus } from '@lucide/angular';
+import { LucideCircleAlert, LucideEllipsisVertical, LucideLoaderCircle, LucidePlus } from '@lucide/angular';
+import { Menu } from 'primeng/menu';
 import { MessageModule } from 'primeng/message';
 
 @Component({
   imports: [
     TableModule,
     CreateCatalogItemDialog,
+    UpdateCatalogItemDialog,
     ButtonDirective,
+    Menu,
     PageHeader,
     TableWrapper,
     LucideCircleAlert,
+    LucideEllipsisVertical,
     LucideLoaderCircle,
     LucidePlus,
     MessageModule,
@@ -33,6 +39,7 @@ import { MessageModule } from 'primeng/message';
 })
 export class CatalogPage {
   private readonly catalogStore = inject(CatalogStore);
+  private editTrigger: HTMLButtonElement | null = null;
 
   public readonly items = this.catalogStore.items;
   public readonly totalRecords = this.catalogStore.totalRecords;
@@ -40,6 +47,24 @@ export class CatalogPage {
   public readonly errorMessage = this.catalogStore.errorMessage;
 
   public readonly createDialogVisible = signal(false);
+  protected readonly itemBeingEdited = signal<CatalogItem | null>(null);
+
+  protected editItem(item: CatalogItem, trigger: HTMLButtonElement): void {
+    this.editTrigger = trigger;
+    this.itemBeingEdited.set(item);
+  }
+
+  protected refreshAfterEdit(): void {
+    this.editTrigger = null;
+    this.refreshCatalog();
+  }
+
+  protected closeEditDialog(fallback: HTMLButtonElement): void {
+    this.itemBeingEdited.set(null);
+    const focusTarget = this.editTrigger?.isConnected ? this.editTrigger : fallback;
+    this.editTrigger = null;
+    focusTarget.focus();
+  }
 
   public loadCatalog(event: TableLazyLoadEvent): void {
     this.catalogStore.loadCatalog(this.toODataQueryState(event));

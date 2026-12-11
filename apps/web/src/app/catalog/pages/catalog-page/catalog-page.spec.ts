@@ -10,6 +10,8 @@ import { CatalogItem } from '../../models/catalog-item';
 import { ODataQueryState } from '../../../shared/odata/odata-query';
 import { CreateCatalogItemDialog } from '../../components/create-catalog-item-dialog/create-catalog-item-dialog';
 import { UpdateCatalogItemDialog } from '../../components/update-catalog-item-dialog/update-catalog-item-dialog';
+import { Mocked } from 'vitest';
+import { MessageService, ToastMessageOptions } from 'primeng/api';
 
 function createCatalogStoreStub() {
   const query = signal<ODataQueryState>({ first: 0, rows: 20 });
@@ -32,13 +34,24 @@ describe('CatalogPage', () => {
   let catalogStoreStub: ReturnType<typeof createCatalogStoreStub>;
   let table: Table;
   let dialog: CreateCatalogItemDialog;
+  let messageServiceStub: Mocked<Pick<MessageService, 'add'>>;
 
   beforeEach(async () => {
     catalogStoreStub = createCatalogStoreStub();
+    messageServiceStub = {
+      add: vi.fn<MessageService['add']>(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [CatalogPage],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: MessageService,
+          useValue: messageServiceStub,
+        },
+      ],
     })
       .overrideComponent(CatalogPage, {
         set: {
@@ -136,12 +149,14 @@ describe('CatalogPage', () => {
   });
 
   it('returns focus to Add Equipment when the creation dialog is dismissed with Escape', async () => {
-    const addButton = fixture.debugElement.query(By.css('app-page-header button')).nativeElement as HTMLButtonElement;
+    const addButton = fixture.debugElement.query(By.css('app-page-header button'))
+      .nativeElement as HTMLButtonElement;
     addButton.focus();
     addButton.click();
     await fixture.whenStable();
 
-    const nameInput = fixture.debugElement.query(By.css('#item-name')).nativeElement as HTMLInputElement;
+    const nameInput = fixture.debugElement.query(By.css('#item-name'))
+      .nativeElement as HTMLInputElement;
     nameInput.focus();
     nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await fixture.whenStable();
@@ -152,15 +167,18 @@ describe('CatalogPage', () => {
   });
 
   it('refreshes and returns focus to Add Equipment after creation succeeds', async () => {
-    const addButton = fixture.debugElement.query(By.css('app-page-header button')).nativeElement as HTMLButtonElement;
+    const addButton = fixture.debugElement.query(By.css('app-page-header button'))
+      .nativeElement as HTMLButtonElement;
     addButton.focus();
     addButton.click();
     await fixture.whenStable();
 
-    const nameInput = fixture.debugElement.query(By.css('#item-name')).nativeElement as HTMLInputElement;
+    const nameInput = fixture.debugElement.query(By.css('#item-name'))
+      .nativeElement as HTMLInputElement;
     nameInput.focus();
     dialog.form.controls.name.setValue('Drill');
-    fixture.debugElement.query(By.css('app-create-catalog-item-dialog form'))
+    fixture.debugElement
+      .query(By.css('app-create-catalog-item-dialog form'))
       .triggerEventHandler('ngSubmit');
 
     const httpTesting = TestBed.inject(HttpTestingController);
@@ -182,26 +200,41 @@ describe('CatalogPage', () => {
   });
 
   it('returns focus to the row actions button after choosing Edit and canceling', async () => {
-    catalogStoreStub.items.set([{
-      id: 'drill', name: 'Drill', description: null, isActive: true,
-      createdAtUtc: '2026-11-25T00:00:00Z',
-    }]);
+    catalogStoreStub.items.set([
+      {
+        id: 'drill',
+        name: 'Drill',
+        description: null,
+        isActive: true,
+        createdAtUtc: '2026-11-25T00:00:00Z',
+      },
+    ]);
     await fixture.whenStable();
 
-    const actionsButton = fixture.debugElement.query(By.css('button[aria-label="Actions for Drill"]')).nativeElement as HTMLButtonElement;
+    const actionsButton = fixture.debugElement.query(
+      By.css('button[aria-label="Actions for Drill"]'),
+    ).nativeElement as HTMLButtonElement;
     actionsButton.focus();
     actionsButton.click();
     await fixture.whenStable();
 
-    const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Actions for Drill"]');
+    const menu = document.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="Actions for Drill"]',
+    );
     expect(menu).toBeInstanceOf(HTMLElement);
     expect(actionsButton.getAttribute('aria-expanded')).toBe('true');
     expect(fixture.debugElement.query(By.directive(UpdateCatalogItemDialog))).toBeNull();
-    menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }));
-    menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+    menu?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }),
+    );
+    menu?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
+    );
     await fixture.whenStable();
 
-    const cancelButton = fixture.debugElement.query(By.css('app-update-catalog-item-dialog form button[type="button"]')).nativeElement as HTMLButtonElement;
+    const cancelButton = fixture.debugElement.query(
+      By.css('app-update-catalog-item-dialog form button[type="button"]'),
+    ).nativeElement as HTMLButtonElement;
     cancelButton.focus();
     cancelButton.click();
     await fixture.whenStable();
@@ -227,28 +260,38 @@ describe('CatalogPage', () => {
     });
     await fixture.whenStable();
 
-    const actionsButton = fixture.debugElement.query(By.css('button[aria-label="Actions for Saw"]')).nativeElement as HTMLButtonElement;
+    const actionsButton = fixture.debugElement.query(By.css('button[aria-label="Actions for Saw"]'))
+      .nativeElement as HTMLButtonElement;
     actionsButton.click();
     await fixture.whenStable();
-    const editAction = document.querySelector<HTMLElement>('[role="menu"][aria-label="Actions for Saw"] [role="menuitem"] a');
+    const editAction = document.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="Actions for Saw"] [role="menuitem"] a',
+    );
     expect(editAction?.textContent.trim()).toBe('Edit');
     editAction?.click();
     await fixture.whenStable();
 
-    const editDialog = fixture.debugElement.query(By.directive(UpdateCatalogItemDialog))
+    const editDialog = fixture.debugElement
+      .query(By.directive(UpdateCatalogItemDialog))
       .injector.get(UpdateCatalogItemDialog);
     expect(editDialog.visible()).toBe(true);
     expect(editDialog.catalogItem()).toEqual(saw);
 
-    const nameInput = fixture.debugElement.query(By.css('#edit-item-name')).nativeElement as HTMLInputElement;
+    const nameInput = fixture.debugElement.query(By.css('#edit-item-name'))
+      .nativeElement as HTMLInputElement;
     nameInput.focus();
     editDialog.form.controls.name.setValue('Updated Saw');
-    fixture.debugElement.query(By.css('app-update-catalog-item-dialog form'))
+    fixture.debugElement
+      .query(By.css('app-update-catalog-item-dialog form'))
       .triggerEventHandler('ngSubmit');
 
     const httpTesting = TestBed.inject(HttpTestingController);
     const request = httpTesting.expectOne({ method: 'PUT', url: '/api/catalog/items/saw' });
-    expect(request.request.body).toEqual({ name: 'Updated Saw', description: null, isActive: false });
+    expect(request.request.body).toEqual({
+      name: 'Updated Saw',
+      description: null,
+      isActive: false,
+    });
     expect(catalogStoreStub.refreshCatalog).not.toHaveBeenCalled();
 
     request.flush(null, { status: 204, statusText: 'No Content' });
@@ -258,7 +301,8 @@ describe('CatalogPage', () => {
     await fixture.whenStable();
     expect(fixture.debugElement.query(By.directive(UpdateCatalogItemDialog))).toBeNull();
     expect(fixture.debugElement.query(By.css('button[aria-label="Actions for Saw"]'))).toBeNull();
-    const addButton = fixture.debugElement.query(By.css('app-page-header button')).nativeElement as HTMLButtonElement;
+    const addButton = fixture.debugElement.query(By.css('app-page-header button'))
+      .nativeElement as HTMLButtonElement;
     expect(document.activeElement).toBe(addButton);
   });
 
@@ -553,5 +597,15 @@ describe('CatalogPage', () => {
 
     expect(draftFilter.value).toBeNull();
     expect(catalogStoreStub.loadCatalog).not.toHaveBeenCalled();
+  });
+
+  it('should display a success toast on succesful creation', () => {
+    dialog.created.emit();
+    const expectedRequest: ToastMessageOptions = {
+      detail: 'Successfully created catalog item',
+      severity: 'success',
+      summary: 'Catalog item created',
+    };
+    expect(messageServiceStub.add).toHaveBeenCalledExactlyOnceWith(expectedRequest);
   });
 });

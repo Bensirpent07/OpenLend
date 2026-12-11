@@ -13,9 +13,15 @@ import { ButtonDirective } from 'primeng/button';
 import { CatalogStore } from '../../store/catalog-store';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { TableWrapper } from '../../../shared/components/table-wrapper/table-wrapper';
-import { LucideCircleAlert, LucideEllipsisVertical, LucideLoaderCircle, LucidePlus } from '@lucide/angular';
+import {
+  LucideCircleAlert,
+  LucideEllipsisVertical,
+  LucideLoaderCircle,
+  LucidePlus,
+} from '@lucide/angular';
 import { Menu } from 'primeng/menu';
 import { MessageModule } from 'primeng/message';
+import { MessageService } from 'primeng/api';
 
 @Component({
   imports: [
@@ -40,6 +46,7 @@ import { MessageModule } from 'primeng/message';
 export class CatalogPage {
   private readonly catalogStore = inject(CatalogStore);
   private editTrigger: HTMLButtonElement | null = null;
+  private messageService = inject(MessageService);
 
   public readonly items = this.catalogStore.items;
   public readonly totalRecords = this.catalogStore.totalRecords;
@@ -70,6 +77,14 @@ export class CatalogPage {
     this.catalogStore.loadCatalog(this.toODataQueryState(event));
   }
 
+  public handleSuccessfulCreation(): void {
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Catalog item created',
+      detail: 'Successfully created catalog item',
+    });
+    this.refreshCatalog();
+  }
   public refreshCatalog(): void {
     this.catalogStore.refreshCatalog();
   }
